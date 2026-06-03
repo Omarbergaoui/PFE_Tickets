@@ -1,0 +1,42 @@
+server:
+  port: 8090
+spring:
+  application:
+    name: Project
+  datasource:
+    url: jdbc:postgresql://localhost:5432/FlowableDatabase
+    username: postgres
+    password: postgres
+    driver-class-name: org.postgresql.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+
+    show-sql: true
+
+    properties:
+      hibernate:
+        format_sql: true
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:9090/realms/banking-app
+
+flowable:
+  database-schema-update: true
+  async-executor-activate: false
+
+jwt:
+  auth:
+    converter:
+      resource-id: demo
+      principal-attribute: preferred_username
+
+logging:
+  level:
+    org.flowable: INFO
+    org.hibernate.SQL: DEBUG

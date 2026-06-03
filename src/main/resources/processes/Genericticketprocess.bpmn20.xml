@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+             xmlns:flowable="http://flowable.org/bpmn"
+             targetNamespace="http://flowable.org/processdef">
+
+    <process id="genericTicketProcess" name="Generic Ticket Management Process" isExecutable="true">
+
+        <startEvent id="startEvent" name="Incident / Demande reçu(e)"/>
+
+        <sequenceFlow sourceRef="startEvent" targetRef="createTicketTask"/>
+
+        <serviceTask id="createTicketTask" name="Créer ticket" flowable:delegateExpression="${createTicketDelegate}"/>
+
+        <sequenceFlow sourceRef="createTicketTask" targetRef="routingTask"/>
+
+        <serviceTask id="routingTask" name="Routing intelligent" flowable:delegateExpression="${routingDelegate}"/>
+
+        <sequenceFlow sourceRef="routingTask" targetRef="routingGateway"/>
+
+        <exclusiveGateway id="routingGateway" name="Routing Level"/>
+
+        <sequenceFlow sourceRef="routingGateway" targetRef="l1Task">
+            <conditionExpression xsi:type="tFormalExpression">${routingLevel == 'AGENT_L1'}</conditionExpression>
+        </sequenceFlow>
+
+        <sequenceFlow sourceRef="routingGateway" targetRef="l2Task">
+            <conditionExpression xsi:type="tFormalExpression">${routingLevel == 'AGENT_L2'}</conditionExpression>
+        </sequenceFlow>
+
+        <sequenceFlow sourceRef="routingGateway" targetRef="l3Task">
+            <conditionExpression xsi:type="tFormalExpression">${routingLevel == 'AGENT_L3'}</conditionExpression>
+        </sequenceFlow>
+
+        <userTask id="l1Task" name="Traitement L1" flowable:candidateGroups="agents-l1">
+            <extensionElements>
+                <flowable:taskListener event="create" delegateExpression="${taskCreatedListener}" />
+            </extensionElements>
+        </userTask>
+
+        <boundaryEvent id="slaL1" attachedToRef="l1Task" cancelActivity="true">
+            <timerEventDefinition>
+                <timeDuration>PT30M</timeDuration>
+            </timerEventDefinition>
+        </boundaryEvent>
+
+        <sequenceFlow sourceRef="slaL1" targetRef="escalateL1"/>
+
+        <serviceTask id="escalateL1" name="Escalade L1 → Superviseur" flowable:delegateExpression="${escalationDelegate}"/>
+
+        <sequenceFlow sourceRef="escalateL1" targetRef="supervisorTask"/>
+
+        <sequenceFlow sourceRef="l1Task" targetRef="supervisorTask"/>
+
+        <userTask id="l2Task" name="Traitement L2" flowable:candidateGroups="agents-l2"/>
+
+        <boundaryEvent id="slaL2" attachedToRef="l2Task" cancelActivity="true">
+            <timerEventDefinition>
+                <timeDuration>PT20M</timeDuration>
+            </timerEventDefinition>
+        </boundaryEvent>
+
+        <sequenceFlow sourceRef="slaL2" targetRef="escalateL2"/>
+
+        <serviceTask id="escalateL2" name="Escalade L2 → Superviseur" flowable:delegateExpression="${escalationDelegate}"/>
+
+        <sequenceFlow sourceRef="escalateL2" targetRef="supervisorTask"/>
+
+        <sequenceFlow sourceRef="l2Task" targetRef="supervisorTask"/>
+
+        <userTask id="l3Task" name="Traitement L3" flowable:candidateGroups="agents-l3"/>
+
+        <boundaryEvent id="slaL3" attachedToRef="l3Task" cancelActivity="true">
+            <timerEventDefinition>
+                <timeDuration>PT10M</timeDuration>
+            </timerEventDefinition>
+        </boundaryEvent>
+
+        <sequenceFlow sourceRef="slaL3" targetRef="escalateL3"/>
+
+        <serviceTask id="escalateL3" name="Escalade L3 → Superviseur" flowable:delegateExpression="${escalationDelegate}"/>
+
+        <sequenceFlow sourceRef="escalateL3" targetRef="supervisorTask"/>
+
+        <sequenceFlow sourceRef="l3Task" targetRef="supervisorTask"/>
+
+        <userTask id="supervisorTask" name="Validation superviseur" flowable:candidateGroups="supervisors"/>
+
+        <exclusiveGateway id="supervisorGateway" name="Décision superviseur"/>
+
+        <sequenceFlow sourceRef="supervisorTask" targetRef="supervisorGateway"/>
+
+        <sequenceFlow sourceRef="supervisorGateway" targetRef="notifyClientTask">
+            <conditionExpression xsi:type="tFormalExpression">${supervisorDecision == 'APPROVE'}</conditionExpression>
+        </sequenceFlow>
+
+        <sequenceFlow sourceRef="supervisorGateway" targetRef="escalateToManager">
+            <conditionExpression xsi:type="tFormalExpression">${supervisorDecision == 'ESCALATE'}</conditionExpression>
+        </sequenceFlow>
+
+        <serviceTask id="escalateToManager" name="Escalade vers Manager" flowable:delegateExpression="${escalationDelegate}"/>
+
+        <sequenceFlow sourceRef="escalateToManager" targetRef="managerApprovalTask"/>
+
+        <userTask id="managerApprovalTask" name="Validation manager" flowable:candidateGroups="managers"/>
+
+        <sequenceFlow sourceRef="managerApprovalTask" targetRef="notifyClientTask"/>
+
+        <serviceTask id="notifyClientTask" name="Notifier client" flowable:delegateExpression="${notifyClientDelegate}"/>
+
+        <sequenceFlow sourceRef="notifyClientTask" targetRef="endEvent"/>
+
+        <endEvent id="endEvent" name="Ticket résolu / clôturé"/>
+
+    </process>
+
+</definitions>
